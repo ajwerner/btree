@@ -191,12 +191,20 @@ func (n *Node[K, V, A]) clone(c *config[K, V, A]) *Node[K, V, A] {
 // insertAt inserts the entry at index and, for a non-leaf node, the child
 // at index+1.
 func (n *Node[K, V, A]) insertAt(index int, k K, v V, child *Node[K, V, A]) {
-	n.keys = append(n.keys, k)
-	copy(n.keys[index+1:], n.keys[index:])
-	n.keys[index] = k
-	n.values = append(n.values, v)
-	copy(n.values[index+1:], n.values[index:])
-	n.values[index] = v
+	// Nodes have capacity for maxEntries and full nodes are split before
+	// an insert reaches them, so reslicing stays within capacity. Inserting
+	// at the end, as sequential keys always do, skips the copies.
+	l := len(n.keys)
+	keys := n.keys[:l+1]
+	values := n.values[:l+1]
+	if index < l {
+		copy(keys[index+1:], keys[index:l])
+		copy(values[index+1:], values[index:l])
+	}
+	keys[index] = k
+	values[index] = v
+	n.keys = keys
+	n.values = values
 	if !n.IsLeaf() {
 		n.children = append(n.children, nil)
 		copy(n.children[index+2:], n.children[index+1:])
