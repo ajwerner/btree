@@ -301,11 +301,16 @@ func (n *Node[K, V, A]) find(c *config[K, V, A], item K) (index int, found bool)
 func (n *Node[K, V, A]) findCmp(cmp func(K, K) int, item K) (index int, found bool) {
 	// Logic copied from sort.Search. Inlining this gave
 	// an 11% speedup on BenchmarkBTreeDeleteInsert.
-	i, j := 0, len(n.keys)
+	// Search a local copy of the slice header: cmp is an indirect call, so
+	// n.keys would otherwise be reloaded from the node (pointer and length)
+	// after every comparison, and the bounds check on keys[h] could not be
+	// proven away.
+	keys := n.keys
+	i, j := 0, len(keys)
 	for i < j {
 		h := int(uint(i+j) >> 1) // avoid overflow when computing h
 		// i ≤ h < j
-		c := cmp(item, n.keys[h])
+		c := cmp(item, keys[h])
 		if c < 0 {
 			j = h
 		} else if c > 0 {
